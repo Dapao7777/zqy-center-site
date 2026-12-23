@@ -1,0 +1,9 @@
+{
+  "baseline_metric_name": "mAP50_continuous_pct",
+  "baseline_metric_value": 0.0,
+  "max_metric_drop": 0.25,
+  "max_allocated_peak_mib": 12288.0,
+  "min_throughput_ratio": 0.92,
+  "require_unit_tests": true,
+  "require_zero_nan": true
+}
