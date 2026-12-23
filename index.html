@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>ZQY Research Center — Autonomous ML Systems Debugging &amp; Verification</title>
+  <meta name="description" content="GPU-memory-constrained PyTorch training optimization, CUDA allocator telemetry, and deterministic verification harnesses for computer-vision pipelines." />
+  <style>
+    :root {
+      --bg: #fafaf9;
+      --surface: #ffffff;
+      --surface-subtle: #f4f4f2;
+      --ink: #111827;
+      --ink-muted: #4b5563;
+      --ink-faint: #6b7280;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --accent: #0f4c81;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --code-bg: #0f172a;
+      --code-ink: #e2e8f0;
+      --radius: 10px;
+      --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Nav */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(250, 250, 249, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 650;
+      font-size: 15px;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+    .nav-links a { color: var(--ink-muted); }
+    .nav-links a:hover { color: var(--ink); text-decoration: none; }
+    .nav-cta {
+      padding: 6px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--ink) !important;
+      font-weight: 500;
+      font-size: 13px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .nav-cta:hover {
+      border-color: var(--ink);
+      background: var(--surface-subtle);
+    }
+
+    /* Container & Sections */
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    section:last-of-type { border-bottom: none; }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+    h1 {
+      margin: 0 0 18px;
+      font-size: clamp(30px, 4.4vw, 44px);
+      line-height: 1.16;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+      max-width: 860px;
+    }
+    .lead {
+      font-size: 17px;
+      color: var(--ink-muted);
+      max-width: 760px;
+      margin: 0 0 28px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 32px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 550;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: var(--sans);
+    }
+    .btn-primary {
+      background: var(--ink);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: #1f2937;
+      text-decoration: none;
+    }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover {
+      border-color: var(--ink);
+      background: var(--surface-subtle);
+      text-decoration: none;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    /* Section Headers */
+    .sec-kicker {
+      font-family: var(--mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 25px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      font-weight: 680;
+    }
+    .sec-desc {
+      color: var(--ink-muted);
+      max-width: 740px;
+      margin: 0 0 28px;
+      font-size: 15.5px;
+    }
+
+    /* Cards Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-num {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-faint);
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 640;
+      letter-spacing: -0.01em;
+    }
+    .card p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Diagram Frame */
+    .diagram-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+    .diagram-caption {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--ink-faint);
+      font-family: var(--mono);
+    }
+
+    /* Split Harness & Code */
+    .split {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+    .code-panel {
+      background: var(--code-bg);
+      color: var(--code-ink);
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: #1e293b;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    pre {
+      margin: 0;
+      padding: 18px 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+    }
+    .tok-c { color: #64748b; }
+    .tok-k { color: #93c5fd; }
+    .tok-s { color: #86efac; }
+    .tok-p { color: #fcd34d; }
+
+    /* Harness checklist */
+    .check-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .check-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .check-badge {
+      flex: 0 0 auto;
+      margin-top: 2px;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid #a7f3d0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .check-item strong {
+      display: block;
+      font-size: 14.5px;
+      margin-bottom: 2px;
+    }
+    .check-item span {
+      display: block;
+      font-size: 13.8px;
+      color: var(--ink-muted);
+    }
+
+    /* Repo Cards */
+    .repo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .repo-card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 4px 16px rgba(15, 76, 129, 0.06);
+    }
+    .repo-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .repo-name {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--ink);
+    }
+    .repo-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      background: var(--surface-subtle);
+    }
+    .repo-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+    .repo-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-faint);
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Contact / Footer */
+    .contact-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .contact-bar h3 {
+      margin: 0 0 4px;
+      font-size: 17px;
+    }
+    .contact-bar p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+    .copy-feedback {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ok);
+      margin-left: 6px;
+    }
+    footer {
+      padding: 28px 0 44px;
+      font-size: 13px;
+      color: var(--ink-faint);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .grid-2, .grid-3, .split { grid-template-columns: 1fr; }
+      .nav-links a:not(.nav-cta) { display: none; }
+      .hero { padding: 48px 0 40px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark">Z</span>
+        <span>ZQY Research Center</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#challenge">Challenge</a>
+        <a href="#harness">Verification Loop</a>
+        <a href="#repositories">Repositories</a>
+        <a href="#collaboration">Collaboration</a>
+        <a class="nav-cta" href="https://github.com/Dapao7777" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="eyebrow">
+        <span class="eyebrow-dot"></span>
+        <span>ML Systems &amp; Computer Vision · Verification Harness</span>
+      </div>
+      <h1>Autonomous Long-Horizon Debugging &amp; Memory Optimization for Vision Training Pipelines</h1>
+      <p class="lead">
+        ZQY Research Center investigates GPU-memory-constrained PyTorch training, preprocessing-aware checkpointing, CUDA allocator peak-memory analysis, and reproducible end-to-end verification across oriented object detection and industrial defect inspection stacks.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/Dapao7777/DAS-PAC" target="_blank" rel="noopener noreferrer">Inspect DAS-PAC Repository ↗</a>
+        <a class="btn btn-secondary" href="#harness">View Verification Harness</a>
+        <button class="btn btn-secondary" id="copyEmailHero" type="button">qiyun.zheng@zqy.center</button>
+      </div>
+      <div class="pill-row">
+        <span class="pill">PyTorch Autograd &amp; Rematerialization</span>
+        <span class="pill">CUDA Allocator Peak Telemetry</span>
+        <span class="pill">Oriented Detection (HRSC / DOTA)</span>
+        <span class="pill">Deterministic Seed42 Protocols</span>
+        <span class="pill">Automated Regression &amp; Metric Gates</span>
+      </div>
+    </section>
+
+    <!-- Section 1: Technical Bottleneck -->
+    <section id="challenge">
+      <div class="sec-kicker">01 / Technical Bottleneck</div>
+      <h2>Why Multi-File ML Systems Debugging Stalls Single-Step Patches</h2>
+      <p class="sec-desc">
+        Isolated code edits rarely surface downstream regressions. In real vision training codebases, memory optimization, numerical stability, and evaluation accuracy are tightly coupled across autograd hooks, allocators, data loaders, and loss heads.
+      </p>
+      <div class="grid-2">
+        <article class="card">
+          <span class="card-num">BOTTLENECK 01</span>
+          <h3>Custom Autograd &amp; Input Rematerialization</h3>
+          <p>
+            Preserving augmented <code>uint8</code> inputs at the first checkpoint boundary and reconstructing native FP32 normalization during replay (without activation quantization or re-running augmentation) requires strict parity across forward, backward, and wrapper-free export paths.
+          </p>
+        </article>
+        <article class="card">
+          <span class="card-num">BOTTLENECK 02</span>
+          <h3>CUDA Allocator Lifetime &amp; Peak VRAM Spikes</h3>
+          <p>
+            Reducing steady-state activation footprint often fails to lower peak allocated memory due to transient workspace allocations, backward tensor lifetime overlaps, and allocator fragmentation across custom kernels and host detectors.
+          </p>
+        </article>
+        <article class="card">
+          <span class="card-num">BOTTLENECK 03</span>
+          <h3>Mixed-Precision Drift &amp; Metric Trade-Offs</h3>
+          <p>
+            Subtle numerical changes in angle-frame distance targets, clipping bounds, or AMP casting can pass smoke checks while silently degrading continuous AP / mAP on oriented detection or industrial inspection benchmarks.
+          </p>
+        </article>
+        <article class="card">
+          <span class="card-num">BOTTLENECK 04</span>
+          <h3>Heterogeneous Vision &amp; Environment Stacks</h3>
+          <p>
+            Maintaining consistent training-only modifications across divergent stacks—Ultralytics YOLO (PyTorch 2.0.1 / CUDA 11.8), MMRotate-style pipelines, and native RiO-DETRv2-N adapters (PyTorch 2.2.2)—demands strict isolation and automated gating.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 2: Verification Loop & Harness -->
+    <section id="harness">
+      <div class="sec-kicker">02 / Reproducible Verification Harness</div>
+      <h2>Closed-Loop Agentic Engineering: Hypothesize → Profile → Patch → Verify → Revert</h2>
+      <p class="sec-desc">
+        Every proposed patch is scored automatically against local deterministic seed protocols, CPU unit/replay checks, PyTorch allocated-peak memory telemetry, and frozen evaluation scripts—eliminating manual guesswork.
+      </p>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 960 170" width="100%" height="auto" role="img" aria-label="Closed-loop engineering verification pipeline">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4b5563" />
+            </marker>
+            <marker id="arrow-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b45309" />
+            </marker>
+          </defs>
+
+          <!-- Step boxes -->
+          <g font-family="-apple-system, Segoe UI, sans-serif">
+            <rect x="10" y="24" width="160" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="90" y="52" text-anchor="middle" font-size="13" font-weight="650" fill="#111827">1. Hypothesize</text>
+            <text x="90" y="73" text-anchor="middle" font-size="11" fill="#4b5563">Pinpoint VRAM / drift root</text>
+
+            <line x1="170" y1="60" x2="205" y2="60" stroke="#4b5563" stroke-width="1.5" marker-end="url(#arrow)" />
+
+            <rect x="208" y="24" width="160" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="288" y="52" text-anchor="middle" font-size="13" font-weight="650" fill="#111827">2. Profile</text>
+            <text x="288" y="73" text-anchor="middle" font-size="11" fill="#4b5563">CUDA peak &amp; step latency</text>
+
+            <line x1="368" y1="60" x2="403" y2="60" stroke="#4b5563" stroke-width="1.5" marker-end="url(#arrow)" />
+
+            <rect x="406" y="24" width="160" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="486" y="52" text-anchor="middle" font-size="13" font-weight="650" fill="#111827">3. Patch</text>
+            <text x="486" y="73" text-anchor="middle" font-size="11" fill="#4b5563">Multi-file autograd / loss</text>
+
+            <line x1="566" y1="60" x2="601" y2="60" stroke="#4b5563" stroke-width="1.5" marker-end="url(#arrow)" />
+
+            <rect x="604" y="24" width="160" height="72" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+            <text x="684" y="52" text-anchor="middle" font-size="13" font-weight="650" fill="#0f4c81">4. Verify Gates</text>
+            <text x="684" y="73" text-anchor="middle" font-size="11" fill="#1e40af">Unit + Seed42 + Frozen AP</text>
+
+            <line x1="764" y1="60" x2="799" y2="60" stroke="#4b5563" stroke-width="1.5" marker-end="url(#arrow)" />
+
+            <rect x="802" y="24" width="148" height="72" rx="8" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
+            <text x="876" y="52" text-anchor="middle" font-size="13" font-weight="650" fill="#047857">5. Accept</text>
+            <text x="876" y="73" text-anchor="middle" font-size="11" fill="#065f46">Log metrics &amp; export</text>
+
+            <!-- Revert feedback arc -->
+            <path d="M 684 96 L 684 140 L 90 140 L 90 99" fill="none" stroke="#b45309" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-red)" />
+            <rect x="315" y="126" width="330" height="26" rx="13" fill="#fffbeb" stroke="#fcd34d" />
+            <text x="480" y="143" text-anchor="middle" font-size="11.5" font-weight="600" fill="#92400e">Gate fails (VRAM / NaN / AP drop) → Auto-Revert &amp; Trace</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">Figure 1 — Deterministic verification loop enforcing correctness, peak VRAM bounds, throughput, and frozen AP parity.</div>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <h3>Verification Matrix &amp; Guardrails</h3>
+          <ul class="check-list">
+            <li class="check-item">
+              <span class="check-badge">✓</span>
+              <div>
+                <strong>CPU Geometry &amp; Replay Checks</strong>
+                <span>Fast non-CUDA tests validating angle-frame targets, uint8 checkpoint replay parity, and wrapper-free deployment export.</span>
+              </div>
+            </li>
+            <li class="check-item">
+              <span class="check-badge">✓</span>
+              <div>
+                <strong>PyTorch Allocated-Peak Telemetry</strong>
+                <span>Separates ordinary checkpoint savings from input rematerialization deltas under strict memory measurement conventions.</span>
+              </div>
+            </li>
+            <li class="check-item">
+              <span class="check-badge">✓</span>
+              <div>
+                <strong>Deterministic Seed42 &amp; Frozen Evaluators</strong>
+                <span>Evaluates final weights against original XML ground truth (HRSC) and merged continuous-AP Task1 files (DOTA).</span>
+              </div>
+            </li>
+            <li class="check-item">
+              <span class="check-badge">✓</span>
+              <div>
+                <strong>Release Hygiene Gate</strong>
+                <span>Automated staging check (<code>scripts/check_release.py</code>) guaranteeing clean code/config boundaries without leaking datasets or logs.</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="code-panel">
+          <div class="code-header">
+            <span>DAS-PAC · Reproducible Harness Layout</span>
+            <span>Python 3.10 · CUDA 11.8</span>
+          </div>
+<pre><span class="tok-c"># Repository structure (github.com/Dapao7777/DAS-PAC)</span>
+<span class="tok-k">configs/</span>                   <span class="tok-c"># seed42 training profiles &amp; templates</span>
+<span class="tok-k">requirements/</span>              <span class="tok-c"># isolated YOLO &amp; RiO-DETRv2-N env specs</span>
+<span class="tok-k">src/das_pac/</span>               <span class="tok-c"># DAS, PAC, loss hooks, allocator telemetry</span>
+  ├── <span class="tok-s">train.py</span>             <span class="tok-c"># single explicit training run per command</span>
+  ├── <span class="tok-s">evaluate_hrsc.py</span>     <span class="tok-c"># final-weight eval vs original XML GT</span>
+  ├── <span class="tok-s">evaluate_dota.py</span>     <span class="tok-c"># continuous AP from merged Task1 files</span>
+  └── <span class="tok-s">export.py</span>            <span class="tok-c"># strip wrappers &amp; apply native fusion</span>
+<span class="tok-k">integrations/riov2n/</span>       <span class="tok-c"># training-only RiO-DETRv2-N adapter</span>
+<span class="tok-k">tests/</span>                     <span class="tok-c"># CPU geometry, replay, model &amp; eval checks</span>
+<span class="tok-k">scripts/check_release.py</span>   <span class="tok-c"># pre-publish staging audit</span>
+
+<span class="tok-c"># Fast local verification entry point</span>
+<span class="tok-p">$</span> pytest tests/
+<span class="tok-p">$</span> python scripts/check_release.py</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Open Research Repositories -->
+    <section id="repositories">
+      <div class="sec-kicker">03 / Public Codebases</div>
+      <h2>Open Research &amp; Evaluation Repositories</h2>
+      <p class="sec-desc">
+        Public codebases maintained on GitHub providing concrete architectures, protocol audits, and reproducible test beds.
+      </p>
+      <div class="grid-3">
+        <article class="repo-card">
+          <div>
+            <div class="repo-top">
+              <a class="repo-name" href="https://github.com/Dapao7777/DAS-PAC" target="_blank" rel="noopener noreferrer">DAS-PAC</a>
+              <span class="repo-tag">Primary</span>
+            </div>
+            <p class="repo-desc" style="margin-top: 10px;">
+              Training-only decoder-aligned supervision and preprocessing-aware checkpointing for oriented object detection; includes CUDA allocator telemetry, deterministic configs, and CPU/eval checks.
+            </p>
+          </div>
+          <div class="repo-meta">
+            <span>PyTorch · CUDA 11.8</span>
+            <a href="https://github.com/Dapao7777/DAS-PAC" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+          </div>
+        </article>
+
+        <article class="repo-card">
+          <div>
+            <div class="repo-top">
+              <a class="repo-name" href="https://github.com/Dapao7777/HSI-Protocol-Audit" target="_blank" rel="noopener noreferrer">HSI-Protocol-Audit</a>
+              <span class="repo-tag">Audit</span>
+            </div>
+            <p class="repo-desc" style="margin-top: 10px;">
+              Code for <em>Evaluation Protocols Shape Architecture Comparisons in Patch-Based Hyperspectral Image Classification</em>—auditing split leakage and protocol sensitivity.
+            </p>
+          </div>
+          <div class="repo-meta">
+            <span>Remote Sensing · Eval</span>
+            <a href="https://github.com/Dapao7777/HSI-Protocol-Audit" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+          </div>
+        </article>
+
+        <article class="repo-card">
+          <div>
+            <div class="repo-top">
+              <a class="repo-name" href="https://github.com/Dapao7777/CGMFNet" target="_blank" rel="noopener noreferrer">CGMFNet</a>
+              <span class="repo-tag">Vision</span>
+            </div>
+            <p class="repo-desc" style="margin-top: 10px;">
+              Open computer-vision network implementation for structured feature fusion and detection benchmarks.
+            </p>
+          </div>
+          <div class="repo-meta">
+            <span>Deep Learning · CV</span>
+            <a href="https://github.com/Dapao7777/CGMFNet" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 4: Collaboration & Feedback -->
+    <section id="collaboration">
+      <div class="sec-kicker">04 / Collaboration &amp; Structured Feedback</div>
+      <h2>Frontier Agentic Engineering Evaluation</h2>
+      <p class="sec-desc">
+        We design self-verifying ML systems workloads specifically suited for testing long-horizon autonomous coding and reasoning models, and share structured diagnostic artifacts with research partners.
+      </p>
+      <div class="grid-3" style="margin-bottom: 24px;">
+        <div class="card">
+          <span class="card-num">ARTIFACT 01</span>
+          <h3>Failure &amp; Revert Traces</h3>
+          <p>Step-by-step transcripts capturing where multi-file patches stall, misdiagnose CUDA peaks, or trigger numerical instability.</p>
+        </div>
+        <div class="card">
+          <span class="card-num">ARTIFACT 02</span>
+          <h3>Reproducibility Logs</h3>
+          <p>Deterministic seed42 configs, environment lock specs, peak VRAM readings, throughput deltas, and frozen metric diffs.</p>
+        </div>
+        <div class="card">
+          <span class="card-num">ARTIFACT 03</span>
+          <h3>Boundary &amp; Edge Cases</h3>
+          <p>Minimal regression reproductions covering autograd hook edge cases, wrapper-free export parity, and evaluator protocol drift.</p>
+        </div>
+      </div>
+
+      <div class="contact-bar">
+        <div>
+          <h3>Qiyun Zheng · ZQY Research Center</h3>
+          <p>Founder &amp; ML Systems Engineer · Research inquiries, verification benchmarks, and technical collaboration.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <a class="btn btn-primary" href="mailto:qiyun.zheng@zqy.center">Email qiyun.zheng@zqy.center</a>
+          <button class="btn btn-secondary" id="copyEmailFooter" type="button">Copy Address</button>
+          <span class="copy-feedback" id="copyStatus" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <span>© 2026 ZQY Research Center · zqy.center</span>
+    <span><a href="https://github.com/Dapao7777" target="_blank" rel="noopener noreferrer">github.com/Dapao7777</a></span>
+  </footer>
+
+  <script>
+    (function () {
+      const email = "qiyun.zheng@zqy.center";
+      const status = document.getElementById("copyStatus");
+      function copy(btn) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(email).then(function () {
+            const orig = btn.textContent;
+            btn.textContent = "Copied: " + email;
+            if (status) status.textContent = "Copied to clipboard";
+            setTimeout(function () {
+              btn.textContent = orig;
+              if (status) status.textContent = "";
+            }, 2200);
+          }).catch(function () {
+            window.location.href = "mailto:" + email;
+          });
+        } else {
+          window.location.href = "mailto:" + email;
+        }
+      }
+      const b1 = document.getElementById("copyEmailHero");
+      const b2 = document.getElementById("copyEmailFooter");
+      if (b1) b1.addEventListener("click", function () { copy(b1); });
+      if (b2) b2.addEventListener("click", function () { copy(b2); });
+    })();
+  </script>
+</body>
+</html>
